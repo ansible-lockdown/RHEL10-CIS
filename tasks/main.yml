@@ -85,7 +85,6 @@
           set -o pipefail
           awk -F: -v u='{{ rhel10cis_playbook_user }}' '$1 == u {print $2; f=1} END {if (!f) print "not found"}' /etc/shadow
       changed_when: false
-      failed_when: false
       check_mode: false
       args:
         executable: "{{ rhel10cis_shell_executable }}"

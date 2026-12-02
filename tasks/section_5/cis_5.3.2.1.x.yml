@@ -33,6 +33,7 @@
       when:
         - rhel10cis_allow_authselect_updates
         - rhel10cis_disruption_high
+        - not ansible_check_mode or prelim_authselect_profile_exists.rc == 0
       ansible.builtin.replace:
         path: "/etc/authselect/custom/{{ rhel10cis_authselect_custom_profile_name }}/{{ item }}-auth"
         regexp: ^(\s*auth\s+(?:requisite|required|sufficient)\s+pam_faillock\.so)(.*)\s+deny\s*=\s*\S+(.*$)
@@ -75,6 +76,7 @@
       when:
         - rhel10cis_allow_authselect_updates
         - rhel10cis_disruption_high
+        - not ansible_check_mode or prelim_authselect_profile_exists.rc == 0
       ansible.builtin.replace:
         path: "/etc/authselect/custom/{{ rhel10cis_authselect_custom_profile_name }}/{{ item }}-auth"
         regexp: ^(\s*auth\s+(?:requisite|required|sufficient)\s+pam_faillock\.so)(.*)\s+unlock_time\s*=\s*\S+(.*$)
@@ -121,6 +123,7 @@
       when:
         - rhel10cis_allow_authselect_updates
         - rhel10cis_disruption_high
+        - not ansible_check_mode or prelim_authselect_profile_exists.rc == 0
       ansible.builtin.replace:
         path: "/etc/authselect/custom/{{ rhel10cis_authselect_custom_profile_name }}/{{ item.0 }}-auth"
         regexp: ^(\s*auth\s+(?:requisite|required|sufficient)\s+pam_faillock\.so\b.*?)\s+{{ item.1 }}(.*)$

@@ -859,8 +859,8 @@ rhel10cis_firewalld_target: DROP
 ## Section 5.1 - SSH
 
 # This value, containing the absolute filepath of the produced 'sshd' config file, allows usage of
-# drop-in files('/etc/ssh/ssh_config.d/{ssh_drop_in_name}.conf', supported by RHEL10) when CIS adopts them.
-# Otherwise, the default value is '/etc/ssh/ssh_config'.
+# drop-in files('/etc/ssh/sshd_config.d/{ssh_drop_in_name}.conf', supported by RHEL10) when CIS adopts them.
+# Otherwise, the default value is '/etc/ssh/sshd_config'. The audit reads the same file.
 rhel10cis_sshd_config_file: /etc/ssh/sshd_config
 
 ## Control 5.1.4 - Ensure sshd access is configured
@@ -1261,7 +1261,7 @@ rhel10cis_rsyslog_config: "{{ rhel10cis_syslog == 'rsyslog' }}"
 rhel10cis_journald_systemmaxuse: 10M
 ## Control 6.2.1.3 - Ensure journald log rotation is configured per site policy
 # Current variable configures the amount of disk space to keep free for other uses.
-rhel10cis_journald_systemkeepfree: 100G
+rhel10cis_journald_systemkeepfree: 500M
 ## Control 6.2.1.3 - Ensure journald log rotation is configured per site policy
 # This variable configures how much disk space the journal may use up at most.
 # Similar with 'rhel10cis_journald_systemmaxuse', but related to runtime space.
@@ -1269,7 +1269,7 @@ rhel10cis_journald_runtimemaxuse: 10M
 ## Control 6.2.1.3 - Ensure journald log rotation is configured per site policy
 # This variable configures the actual amount of disk space to keep free
 # Similar with 'rhel10cis_journald_systemkeepfree', but related to runtime space.
-rhel10cis_journald_runtimekeepfree: 100G
+rhel10cis_journald_runtimekeepfree: 50M
 ## Control 6.2.1.3 - Ensure journald log rotation is configured per site policy
 # Current variable governs the settings for log retention(how long the log files will be kept).
 # Thus, it specifies the maximum time to store entries in a single journal

@@ -190,7 +190,6 @@
     rich_rule: "{{ item }}"
     zone: "{{ rhel10cis_loopback_firewall_zone }}"
     permanent: true
-    immediate: true
     state: enabled
   loop:
     - rule family="ipv4" source address="127.0.0.1" destination not address="127.0.0.1" drop

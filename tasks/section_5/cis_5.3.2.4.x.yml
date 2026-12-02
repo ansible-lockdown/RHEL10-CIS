@@ -65,7 +65,9 @@
         - system
 
     - name: "5.3.2.4.2 | PATCH | Ensure pam_unix does not include remember | Remove remember from pam files AuthSelect"
-      when: rhel10cis_allow_authselect_updates
+      when:
+        - rhel10cis_allow_authselect_updates
+        - not ansible_check_mode or prelim_authselect_profile_exists.rc == 0
       ansible.builtin.replace:
         path: "/etc/authselect/custom/{{ rhel10cis_authselect_custom_profile_name }}/{{ item }}-auth"
         regexp: ^(\s*password\s+\S+\s+pam_unix\.so\b.*?)\s+remember\s*=\s*\S+(.*)$
@@ -103,7 +105,9 @@
       loop: "{{ ['password', 'system'] | product(discovered_pam_unix_hash_edits) | list }}"
 
     - name: "5.3.2.4.3 | PATCH | Ensure pam_unix includes a strong password hashing algorithm | Set hash algorithm in pam files AuthSelect"
-      when: rhel10cis_allow_authselect_updates
+      when:
+        - rhel10cis_allow_authselect_updates
+        - not ansible_check_mode or prelim_authselect_profile_exists.rc == 0
       ansible.builtin.replace:
         path: "/etc/authselect/custom/{{ rhel10cis_authselect_custom_profile_name }}/{{ item.0 }}-auth"
         regexp: "{{ item.1.regexp }}"
@@ -135,7 +139,9 @@
         - system
 
     - name: "5.3.2.4.4 | PATCH | Ensure pam_unix includes use_authtok | pam files AuthSelect"
-      when: rhel10cis_allow_authselect_updates
+      when:
+        - rhel10cis_allow_authselect_updates
+        - not ansible_check_mode or prelim_authselect_profile_exists.rc == 0
       ansible.builtin.replace:
         path: "/etc/authselect/custom/{{ rhel10cis_authselect_custom_profile_name }}/{{ item }}-auth"
         regexp: ^(\s*password\s+(?:requisite|required|sufficient)\s+pam_unix\.so\b)(?!.*\buse_authtok\b)(.*)$

@@ -160,6 +160,7 @@
     - rhel10cis_config_aide
     - rhel10cis_rule_6_1_3
     - not system_is_ec2
+    - not ansible_check_mode or 'aide' in ansible_facts['packages']
   tags:
     - level1-server
     - level1-workstation

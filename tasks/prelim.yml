@@ -13,6 +13,30 @@
       ansible.builtin.set_fact:
         rhel10cis_legacy_boot: true
 
+- name: "PRELIM | AUDIT | Discover Interactive UID_MIN and UID_MAX from /etc/login.defs"
+  when: rhel10cis_discover_int_uid
+  tags: always
+  block:
+    - name: "PRELIM | AUDIT | Capture UID_MIN from /etc/login.defs"
+      ansible.builtin.command: awk '/^UID_MIN/ {print $2}' /etc/login.defs
+      changed_when: false
+      failed_when: prelim_uid_min_id.rc not in [0, 2]
+      check_mode: false
+      register: prelim_uid_min_id
+
+    - name: "PRELIM | AUDIT | Capture UID_MAX from /etc/login.defs"
+      ansible.builtin.command: awk '/^UID_MAX/ {print $2}' /etc/login.defs
+      changed_when: false
+      failed_when: prelim_uid_max_id.rc not in [0, 2]
+      check_mode: false
+      register: prelim_uid_max_id
+
+- name: "PRELIM | AUDIT | Set facts for interactive UID/GID ranges"
+  tags: always
+  ansible.builtin.set_fact:
+    prelim_min_int_uid: "{{ prelim_uid_min_id.stdout | default(min_int_uid, true) }}"
+    prelim_max_int_uid: "{{ prelim_uid_max_id.stdout | default(max_int_uid, true) }}"
+
 - name: PRELIM | Include pre-remediation audit tasks
   when: run_audit or audit_only
   tags: run_audit
@@ -60,13 +84,31 @@
       check_mode: false
       register: prelim_mount_output
 
+    - name: PRELIM | AUDIT | Section 1.1 | Retrieve mount options - read fstab entries
+      ansible.builtin.command: awk '$1 !~ /^#/ && NF >= 4 {print $1, $2, $3, $4, $5 + 0, $6 + 0}' /etc/fstab
+      changed_when: false
+      check_mode: false
+      failed_when: prelim_fstab_entries.rc not in [ 0, 2 ]
+      register: prelim_fstab_entries
+
     - name: PRELIM | AUDIT | Section 1.1 | Retrieve mount options - build fact  # This is inherited and used in mountpoints tasks
       ansible.builtin.set_fact:
         prelim_mount_point_fs_and_options: >-
+          {%- set fstab = {} -%}
+          {%- for line in prelim_fstab_entries.stdout_lines -%}
+          {%- set f = line.split() -%}
+          {%- set _ = fstab.update({f[1]: {'src': f[0], 'fs_type': f[2], 'options': f[3].split(','), 'dump': f[4], 'passno': f[5]}}) -%}
+          {%- endfor -%}
           {%- set prelim_mount_point_fs_and_options = {} -%}
           {%- for line in prelim_mount_output.stdout_lines -%}
           {%- set fields = line.split() -%}
-          {%- set _ = prelim_mount_point_fs_and_options.update({fields[1]: {'src': fields[0], 'fs_type': fields[2], 'original_options': fields[3][1:-1].split(','), 'options': fields[3][1:-1].split(',')}}) -%}
+          {%- set kernel_options = fields[3][1:-1].split(',') -%}
+          {%- if fields[1] in fstab -%}
+          {%- set entry = fstab[fields[1]] -%}
+          {%- set _ = prelim_mount_point_fs_and_options.update({fields[1]: {'src': entry['src'], 'fs_type': entry['fs_type'], 'dump': entry['dump'], 'passno': entry['passno'], 'original_options': kernel_options | intersect(entry['options']), 'options': entry['options']}}) -%}
+          {%- else -%}
+          {%- set _ = prelim_mount_point_fs_and_options.update({fields[1]: {'src': fields[0], 'fs_type': fields[2], 'dump': '0', 'passno': '0', 'original_options': kernel_options, 'options': kernel_options}}) -%}
+          {%- endif -%}
           {%- endfor -%}
           {{ prelim_mount_point_fs_and_options }}
 
@@ -157,30 +199,6 @@
     owner: root
     group: root
   register: prelim_journald_confdir_created
-
-- name: "PRELIM | AUDIT | Discover Interactive UID_MIN and UID_MAX from /etc/login.defs"
-  when: rhel10cis_discover_int_uid
-  tags: always
-  block:
-    - name: "PRELIM | AUDIT | Capture UID_MIN from /etc/login.defs"
-      ansible.builtin.command: awk '/^UID_MIN/ {print $2}' /etc/login.defs
-      changed_when: false
-      failed_when: false
-      check_mode: false
-      register: prelim_uid_min_id
-
-    - name: "PRELIM | AUDIT | Capture UID_MAX from /etc/login.defs"
-      ansible.builtin.command: awk '/^UID_MAX/ {print $2}' /etc/login.defs
-      changed_when: false
-      failed_when: false
-      check_mode: false
-      register: prelim_uid_max_id
-
-- name: "PRELIM | AUDIT | Set facts for interactive UID/GID ranges"
-  tags: always
-  ansible.builtin.set_fact:
-    prelim_min_int_uid: "{{ prelim_uid_min_id.stdout | default(min_int_uid) }}"
-    prelim_max_int_uid: "{{ prelim_uid_max_id.stdout | default(max_int_uid) }}"
 
 - name: "PRELIM | AUDIT | Gather the package facts after prelim"
   tags: always
