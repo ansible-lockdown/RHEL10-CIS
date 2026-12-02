@@ -6,117 +6,129 @@
   listen: "Remount /tmp"
 
 - name: "Adding options for /dev/shm"
-  vars:
-    mount_point: '/dev/shm'
   ansible.posix.mount:
     path: "{{ mount_point }}"
     src: "{{ prelim_mount_point_fs_and_options[mount_point]['src'] }}"
     state: present
     fstype: "{{ prelim_mount_point_fs_and_options[mount_point]['fs_type'] }}"
     opts: "{{ prelim_mount_point_fs_and_options[mount_point]['options'] | unique | join(',') }}"
+    dump: "{{ prelim_mount_point_fs_and_options[mount_point]['dump'] }}"
+    passno: "{{ prelim_mount_point_fs_and_options[mount_point]['passno'] }}"
+  vars:
+    mount_point: '/dev/shm'
   listen: "Remount /dev/shm"
 
 - name: "Remounting /dev/shm"
-  vars:
-    mount_point: '/dev/shm'
   ansible.posix.mount:
     path: "{{ mount_point }}"
     state: remounted
+  vars:
+    mount_point: '/dev/shm'
   listen: "Remount /dev/shm"
 
 - name: "Adding options for /home"
-  vars:
-    mount_point: '/home'
   ansible.posix.mount:
     path: "{{ mount_point }}"
     src: "{{ prelim_mount_point_fs_and_options[mount_point]['src'] }}"
     state: present
     fstype: "{{ prelim_mount_point_fs_and_options[mount_point]['fs_type'] }}"
     opts: "{{ prelim_mount_point_fs_and_options[mount_point]['options'] | unique | join(',') }}"
+    dump: "{{ prelim_mount_point_fs_and_options[mount_point]['dump'] }}"
+    passno: "{{ prelim_mount_point_fs_and_options[mount_point]['passno'] }}"
+  vars:
+    mount_point: '/home'
   listen: "Remount /home"
 
 - name: "Remounting /home"
-  vars:
-    mount_point: '/home'
   ansible.posix.mount:
     path: "{{ mount_point }}"
     state: remounted
+  vars:
+    mount_point: '/home'
   listen: "Remount /home"
 
 - name: "Adding options for /var"
-  vars:
-    mount_point: '/var'
   ansible.posix.mount:
     path: "{{ mount_point }}"
     src: "{{ prelim_mount_point_fs_and_options[mount_point]['src'] }}"
     state: present
     fstype: "{{ prelim_mount_point_fs_and_options[mount_point]['fs_type'] }}"
     opts: "{{ prelim_mount_point_fs_and_options[mount_point]['options'] | unique | join(',') }}"
+    dump: "{{ prelim_mount_point_fs_and_options[mount_point]['dump'] }}"
+    passno: "{{ prelim_mount_point_fs_and_options[mount_point]['passno'] }}"
+  vars:
+    mount_point: '/var'
   listen: "Remount /var"
 
 - name: "Remounting /var"
-  vars:
-    mount_point: '/var'
   ansible.posix.mount:
     path: "{{ mount_point }}"
     state: remounted
+  vars:
+    mount_point: '/var'
   listen: "Remount /var"
 
 - name: "Adding options for /var/tmp"
-  vars:
-    mount_point: '/var/tmp'
   ansible.posix.mount:
     path: "{{ mount_point }}"
     src: "{{ prelim_mount_point_fs_and_options[mount_point]['src'] }}"
     state: present
     fstype: "{{ prelim_mount_point_fs_and_options[mount_point]['fs_type'] }}"
     opts: "{{ prelim_mount_point_fs_and_options[mount_point]['options'] | unique | join(',') }}"
+    dump: "{{ prelim_mount_point_fs_and_options[mount_point]['dump'] }}"
+    passno: "{{ prelim_mount_point_fs_and_options[mount_point]['passno'] }}"
+  vars:
+    mount_point: '/var/tmp'
   listen: "Remount /var/tmp"
 
 - name: "Remounting /var/tmp"
-  vars:
-    mount_point: '/var/tmp'
   ansible.posix.mount:
     path: "{{ mount_point }}"
     state: remounted
+  vars:
+    mount_point: '/var/tmp'
   listen: "Remount /var/tmp"
 
 - name: "Adding options for /var/log"
-  vars:
-    mount_point: '/var/log'
   ansible.posix.mount:
     path: "{{ mount_point }}"
     src: "{{ prelim_mount_point_fs_and_options[mount_point]['src'] }}"
     state: present
     fstype: "{{ prelim_mount_point_fs_and_options[mount_point]['fs_type'] }}"
     opts: "{{ prelim_mount_point_fs_and_options[mount_point]['options'] | unique | join(',') }}"
+    dump: "{{ prelim_mount_point_fs_and_options[mount_point]['dump'] }}"
+    passno: "{{ prelim_mount_point_fs_and_options[mount_point]['passno'] }}"
+  vars:
+    mount_point: '/var/log'
   listen: "Remount /var/log"
 
 - name: "Remounting /var/log"
-  vars:
-    mount_point: '/var/log'
   ansible.posix.mount:
     path: "{{ mount_point }}"
     state: remounted
+  vars:
+    mount_point: '/var/log'
   listen: "Remount /var/log"
 
 - name: "Adding options for /var/log/audit"
-  vars:
-    mount_point: '/var/log/audit'
   ansible.posix.mount:
     path: "{{ mount_point }}"
     src: "{{ prelim_mount_point_fs_and_options[mount_point]['src'] }}"
     state: present
     fstype: "{{ prelim_mount_point_fs_and_options[mount_point]['fs_type'] }}"
     opts: "{{ prelim_mount_point_fs_and_options[mount_point]['options'] | unique | join(',') }}"
+    dump: "{{ prelim_mount_point_fs_and_options[mount_point]['dump'] }}"
+    passno: "{{ prelim_mount_point_fs_and_options[mount_point]['passno'] }}"
+  vars:
+    mount_point: '/var/log/audit'
   listen: "Remount /var/log/audit"
 
 - name: "Remounting /var/log/audit"
-  vars:
-    mount_point: '/var/log/audit'
   ansible.posix.mount:
     path: "{{ mount_point }}"
     state: remounted
+  vars:
+    mount_point: '/var/log/audit'
   listen: "Remount /var/log/audit"
 
 - name: Restart chronyd
@@ -201,6 +213,7 @@
   notify: Set reboot required
 
 - name: Restart rsyslog
+  when: not ansible_check_mode or 'rsyslog' in ansible_facts['packages']
   ansible.builtin.systemd:
     name: rsyslog
     state: restarted
@@ -224,7 +237,7 @@
   when:
     - not system_is_container
     - discovered_auditd_immutable_check.rc == 1
-    - "'Rules have changed' in discovered_audit_rules_diff.stdout"
+    - "'Rules have changed' in discovered_audit_rules_diff.stdout | default('')"
   ansible.builtin.command: augenrules --load
   changed_when: true
   listen: update auditd

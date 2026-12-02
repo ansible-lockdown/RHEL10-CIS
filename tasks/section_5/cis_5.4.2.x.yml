@@ -21,15 +21,15 @@
       args:
         executable: "{{ rhel10cis_shell_executable }}"
       changed_when: false
-      failed_when: false
       check_mode: false
       register: discovered_uid_zero_accounts_except_root
 
     - name: 5.4.2.1 | PATCH | Ensure root is the only UID 0 account | lock account uid is not root
       when: discovered_uid_zero_accounts_except_root.stdout is defined
-      ansible.builtin.command: passwd -l {{ item }}
-      changed_when: true
-      failed_when: false
+      ansible.builtin.user:
+        name: "{{ item }}"
+        password_lock: true
+        create_home: false
       loop: "{{ discovered_uid_zero_accounts_except_root.stdout_lines }}"
 
 - name: "5.4.2.2 | PATCH | Ensure root is the only GID 0 account"
@@ -61,21 +61,31 @@
       failed_when: discovered_gid0_members.rc not in [ 0, 1 ]
       register: discovered_gid0_members
 
-    - name: "5.4.2.2 | PATCH | Ensure root is the only GID 0 account | Remove users not root from gid 0"
+    - name: "5.4.2.2 | PATCH | Ensure root is the only GID 0 account | Move users not root out of gid 0"
       when:
         - discovered_gid0_members is defined
         - discovered_gid0_members.stdout | length > 0
-      ansible.builtin.user:
-        name: "{{ item }}"
-        group: root
-        state: absent
-      loop: "{{ discovered_gid0_members.stdout_lines }}"
+      block:
+        - name: "5.4.2.2 | PATCH | Ensure root is the only GID 0 account | Create a group for each user"
+          ansible.builtin.group:
+            name: "{{ item }}"
+            state: present
+          loop: "{{ discovered_gid0_members.stdout_lines }}"
+          register: discovered_gid0_member_groups
 
-    - name: "5.4.2.2 | PATCH | Ensure root is the only GID 0 account | Drop removed users from the captured user lists"
-      when: discovered_gid0_members.stdout | length > 0
-      ansible.builtin.set_fact:
-        prelim_captured_passwd_data: "{{ prelim_captured_passwd_data | rejectattr('id', 'in', discovered_gid0_members.stdout_lines) | list }}"
-        prelim_interactive_users: "{{ prelim_interactive_users | rejectattr('username', 'in', discovered_gid0_members.stdout_lines) | list }}"
+        - name: "5.4.2.2 | PATCH | Ensure root is the only GID 0 account | Move each user to its own primary group"
+          when: not (ansible_check_mode and item.changed)
+          ansible.builtin.user:
+            name: "{{ item.item }}"
+            group: "{{ item.item }}"
+            create_home: false
+          loop: "{{ discovered_gid0_member_groups.results }}"
+          register: discovered_gid0_members_moved
+
+        - name: "5.4.2.2 | PATCH | Ensure root is the only GID 0 account | Refresh the captured passwd data"
+          when: discovered_gid0_members_moved.results | default([]) | selectattr('changed') | list | length > 0
+          ansible.builtin.include_tasks:
+            file: parse_etc_password.yml
 
 - name: "5.4.2.3 | AUDIT | Ensure group root is the only GID 0 group"
   when: rhel10cis_rule_5_4_2_3
@@ -83,7 +93,7 @@
     - level1-server
     - level1-workstation
     - automated
-    - patch
+    - audit
     - rule_5.4.2.3
     - user
     - system

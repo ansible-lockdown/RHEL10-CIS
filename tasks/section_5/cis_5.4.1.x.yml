@@ -29,7 +29,6 @@
         executable: "{{ rhel10cis_shell_executable }}"
       changed_when: false
       check_mode: false
-      failed_when: false
       no_log: true
       register: discovered_max_days
 
@@ -66,7 +65,6 @@
       ansible.builtin.command: "awk -F: '/^[^:]+:[^!*]/ && $4< {{ rhel10cis_pass_min_days }} {print $1}' /etc/shadow"
       changed_when: false
       check_mode: false
-      failed_when: false
       no_log: true
       register: discovered_min_days
 
@@ -102,7 +100,6 @@
       ansible.builtin.command: "awk -F: '/^[^:]+:[^!*]/ && $6< {{ rhel10cis_pass_warn_age }} {print $1}' /etc/shadow"
       changed_when: false
       check_mode: false
-      failed_when: false
       no_log: true
       register: discovered_warn_days
 
@@ -148,7 +145,7 @@
       args:
         executable: "{{ rhel10cis_shell_executable }}"
       changed_when: false
-      failed_when: false
+      failed_when: discovered_passwdlck_inactive_settings.rc not in [ 0, 1 ]
       check_mode: false
       register: discovered_passwdlck_inactive_settings
 
@@ -190,7 +187,6 @@
       args:
         executable: "{{ rhel10cis_shell_executable }}"
       changed_when: false
-      failed_when: false
       check_mode: false
       register: discovered_passwdlck_currentunixtime
 
@@ -201,7 +197,6 @@
       args:
         executable: "{{ rhel10cis_shell_executable }}"
       changed_when: false
-      failed_when: false
       check_mode: false
       no_log: true
       register: discovered_passwdlck_user_future

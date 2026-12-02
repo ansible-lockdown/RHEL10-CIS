@@ -30,10 +30,14 @@
 
 - name: "POST | AUDIT | Discover if auditd is immutable"
   tags: always
-  ansible.builtin.command: grep -c "^-e 2" /etc/audit/audit.rules
+  ansible.builtin.shell: |
+    set -o pipefail
+    auditctl -s 2>/dev/null | grep -c '^enabled 2$'
+  args:
+    executable: "{{ rhel10cis_shell_executable }}"
   changed_when: false
   check_mode: false
-  failed_when: discovered_auditd_immutable_check.rc not in [ 0, 1, 2 ]
+  failed_when: discovered_auditd_immutable_check.rc not in [ 0, 1 ]
   register: discovered_auditd_immutable_check
 
 - name: "POST | AUDITD | Apply auditd template for section 6.2.4.x"
@@ -53,17 +57,8 @@
     - Audit immutable fact
     - Restart auditd
 
-- name: POST | AUDITD | Set up auditd user logging exceptions
-  when: rhel10cis_allow_auditd_uid_user_exclusions
-  ansible.builtin.template:
-    src: etc/audit/rules.d/98-auditd_exception.rules.j2
-    dest: /etc/audit/rules.d/98-auditd_exception.rules
-    owner: root
-    group: root
-    mode: 'u-x,go-rwx'
-  notify: Restart auditd
-
 - name: POST | AUDITD | Check for auditd differences if reload required
+  when: not ansible_check_mode or 'audit-rules' in ansible_facts['packages']
   ansible.builtin.command: augenrules --check
   changed_when: false
   check_mode: false

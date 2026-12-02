@@ -91,6 +91,7 @@
   when:
     - not rhel10cis_system_is_log_server
     - rhel10cis_rule_6_2_2_1_3
+    - not ansible_check_mode or 'systemd-journal-remote' in ansible_facts['packages']
   tags:
     - level1-server
     - level1-workstation

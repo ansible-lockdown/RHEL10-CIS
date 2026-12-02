@@ -1,6 +1,43 @@
 # Changes to rhel10CIS
 
 ## CIS Benchmark 1.0.1
+## December 2026 - QA fixes
+
+- README re-rendered from the canonical template
+- dependabot updates raised against the benchmark line
+- 1.1.1.6: overlay module name, overlayfs lines replaced
+- 1.1.1.x, 3.2.x: modules unloaded, in-use modules set reboot required
+- 1.1.2.1.2 - 1.1.2.1.4: tmpfs /tmp from fstab gets the mount options
+- 3.1.2: wireless driver modules disabled, deny-listed and unloaded
+- mount option handlers keep the fstab source, type, dump and passno
+- /tmp remount and tmp.mount reload errors reported
+- 2.1.20: X window server kept when rhel10cis_desktop_required
+- 2.1.7, 2.1.14, 2.1.17: automation tag removed
+- 4.1.6: loopback rich rules written as permanent only
+- 5.1.x: sshd settings set in the global section, Match blocks untouched
+- 5.1.8, 5.1.9: 50-redhat.conf discovery runs for every tag
+- 5.3.2.x: authselect custom profile edits skipped in check mode until the profile exists
+- 5.4.2.1: extra UID 0 accounts locked with the user module
+- 5.4.2.2: non-root GID 0 users moved to their own group, not removed
+- 5.4.2.3: tagged audit
+- 6.1.3, 6.2.2.1.3, 7.2.8, augenrules check: package-dependent tasks skipped in check mode until the package is installed
+- 6.3.4.2 - 6.3.4.4: every file in the audit log directory fixed
+- 6.3.4.5 - 6.3.4.7: separate registers
+- 7.1.11: world-writable and sticky-bit finds use the benchmark mount filter and exclusions
+- auditd immutable state read from the kernel
+- 50-privileged.rules: privileged command rules kept on tag-filtered runs
+- 60-disable_ipv6.conf: interfaces sorted
+- journald SystemKeepFree 500M, RuntimeKeepFree 50M
+- journald settings passed to the audit
+- discovered UID_MIN and UID_MAX passed to the audit
+- Restart rsyslog handler skipped in check mode without rsyslog
+- initrd sysctl compare uses sha256sum
+- UID_MIN and UID_MAX fall back to defaults when unset
+- UID_MIN and UID_MAX discovered before the pre-remediation audit
+- module unload failures reported unless the module is in use or builtin
+- discovery tasks report command errors
+- 98-auditd_exception.rules rendered once
+
 ## November 2026 - QA fixes
 
 - README rendered from the common template
@@ -121,6 +158,8 @@
 - vars/CentOS.yml aligned with the other OS files
 - 1.2.2.1: package metadata refreshed before updating
 - 5.4.3.3: compliant symbolic umask values left unchanged
+- 5.1.x: rhel10cis_sshd_config_file passed to the audit
+- rhel10cis_sshd_config_file comment names sshd_config, not ssh_config
 
 ## CIS Benchmark 1.0.1
 ## October 2026 - QA fixes
