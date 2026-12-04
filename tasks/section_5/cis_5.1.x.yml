@@ -16,18 +16,29 @@
     group: root
     mode: 'u-x,go-rwx'
     state: touch
+    access_time: preserve
+    modification_time: preserve
+
+- name: "5.1.x | AUDIT | Find sshd_config.d conf files"
+  tags: always
+  ansible.builtin.find:
+    paths: /etc/ssh/sshd_config.d
+    patterns: '*.conf'
+    file_type: file
+  register: discovered_sshd_conf_d_files
+
+- name: "5.1.x | AUDIT | Set the sshd configuration files to check"
+  tags: always
+  ansible.builtin.set_fact:
+    discovered_sshd_config_files: "{{ (['/etc/ssh/sshd_config', rhel10cis_sshd_config_file] + discovered_sshd_conf_d_files.files | map(attribute='path') | list) | unique | reject('equalto', '/etc/ssh/sshd_config.d/01-permitrootlogin.conf' if rhel10cis_rule_5_1_20 else '') | list }}"
 
 - name: "PRELIM | PATCH | sshd_config.d/50-redhat.conf exists"
   when:
-    - rhel10cis_rule_5_1_10 or
+    - rhel10cis_rule_5_1_8 or
+      rhel10cis_rule_5_1_9 or
+      rhel10cis_rule_5_1_10 or
       rhel10cis_rule_5_1_11
-  tags:
-    - level1-server
-    - level1-workstation
-    - patch
-    - rule_5.1.10
-    - rule_5.1.11
-    - sshd
+  tags: always
   ansible.builtin.stat:
     path: /etc/ssh/sshd_config.d/50-redhat.conf
   register: discovered_sshd_50_redhat_file
@@ -37,6 +48,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - sshd
     - permissions
@@ -71,6 +83,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - sshd
     - permissions
@@ -101,6 +114,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - sshd
     - rule_5.1.3
@@ -130,6 +144,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - sshd
     - rule_5.1.4
@@ -142,6 +157,8 @@
         path: "{{ rhel10cis_sshd_config_file }}"
         regexp: "^AllowUsers"
         line: "AllowUsers {{ rhel10cis_sshd_allowusers }}"
+        insertbefore: '(?i)^\s*(Include|Match)\s'
+        firstmatch: true
         validate: sshd -t -f %s
       notify: Restart sshd
 
@@ -151,6 +168,8 @@
         path: "{{ rhel10cis_sshd_config_file }}"
         regexp: "^AllowGroups"
         line: "AllowGroups {{ rhel10cis_sshd_allowgroups }}"
+        insertbefore: '(?i)^\s*(Include|Match)\s'
+        firstmatch: true
         validate: sshd -t -f %s
       notify: Restart sshd
 
@@ -160,7 +179,7 @@
         path: "{{ rhel10cis_sshd_config_file }}"
         regexp: "^DenyUsers"
         line: "DenyUsers {{ rhel10cis_sshd_denyusers }}"
-        insertbefore: "^Match"
+        insertbefore: '(?i)^\s*(Include|Match)\s'
         firstmatch: true
         validate: sshd -t -f %s
       notify: Restart sshd
@@ -171,6 +190,8 @@
         path: "{{ rhel10cis_sshd_config_file }}"
         regexp: "^DenyGroups"
         line: "DenyGroups {{ rhel10cis_sshd_denygroups }}"
+        insertbefore: '(?i)^\s*(Include|Match)\s'
+        firstmatch: true
         validate: sshd -t -f %s
       notify: Restart sshd
 
@@ -179,6 +200,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - sshd
     - rule_5.1.5
@@ -187,10 +209,27 @@
     - NIST800-53R5_CM-6
     - NIST800-53R5_CM-7
     - NIST800-53R5_IA-5
-  ansible.builtin.lineinfile:
-    path: "{{ rhel10cis_sshd_config_file }}"
-    regexp: '^Banner'
-    line: 'Banner /etc/issue.net'
+  block:
+    - name: "5.1.5 | PATCH | Ensure sshd Banner is configured | Comment out other global Banner entries"
+      ansible.builtin.replace:
+        path: "{{ item }}"
+        after: '\A'
+        before: '(?:(?im:^[ \t]*Match\s)|\Z)'
+        regexp: '(?i)^([ \t]*Banner(?:[ \t]+|[ \t]*=[ \t]*)(?![ \t]*/etc/issue\.net[ \t]*$).*)$'
+        replace: '# \1'
+        validate: sshd -t -f %s
+      loop: "{{ discovered_sshd_config_files }}"
+      notify: Restart sshd
+
+    - name: "5.1.5 | PATCH | Ensure sshd Banner is configured | Set Banner above any Include and Match"
+      ansible.builtin.replace:
+        path: "{{ rhel10cis_sshd_config_file }}"
+        after: '\A'
+        before: '(?:(?im:^[ \t]*(?:Include|Match)\s)|\Z)'
+        regexp: '(?i)\A(?![\s\S]*^[ \t]*Banner(?:[ \t]+|[ \t]*=[ \t]*)/etc/issue\.net[ \t]*$)([\s\S]*?)\n?\Z'
+        replace: '\1\nBanner /etc/issue.net\n'
+        validate: sshd -t -f %s
+      notify: Restart sshd
 
 - name: "5.1.6 | PATCH | Ensure sshd Ciphers are configured"
   when:
@@ -230,6 +269,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - sshd
     - rule_5.1.7
@@ -239,19 +279,45 @@
     - NIST800-53R5_CM-7
     - NIST800-53R5_IA-5
   block:
-    - name: "5.1.7 | PATCH | Ensure sshd ClientAliveInterval and ClientAliveCountMax are configured | Add line in sshd_config for ClientAliveInterval"
-      ansible.builtin.lineinfile:
+    - name: "5.1.7 | PATCH | Ensure sshd ClientAliveInterval and ClientAliveCountMax are configured | Comment out other global ClientAliveInterval entries"
+      ansible.builtin.replace:
+        path: "{{ item }}"
+        after: '\A'
+        before: '(?:(?im:^[ \t]*Match\s)|\Z)'
+        regexp: '(?i)^([ \t]*ClientAliveInterval(?:[ \t]+|[ \t]*=[ \t]*)(?![ \t]*{{ rhel10cis_sshd_clientaliveinterval | string | regex_escape }}[ \t]*$).*)$'
+        replace: '# \1'
+        validate: sshd -t -f %s
+      loop: "{{ discovered_sshd_config_files }}"
+      notify: Restart sshd
+
+    - name: "5.1.7 | PATCH | Ensure sshd ClientAliveInterval and ClientAliveCountMax are configured | Set ClientAliveInterval above any Include and Match"
+      ansible.builtin.replace:
         path: "{{ rhel10cis_sshd_config_file }}"
-        regexp: '^ClientAliveInterval'
-        line: "ClientAliveInterval {{ rhel10cis_sshd_clientaliveinterval }}"
+        after: '\A'
+        before: '(?:(?im:^[ \t]*(?:Include|Match)\s)|\Z)'
+        regexp: '(?i)\A(?![\s\S]*^[ \t]*ClientAliveInterval(?:[ \t]+|[ \t]*=[ \t]*){{ rhel10cis_sshd_clientaliveinterval | string | regex_escape }}[ \t]*$)([\s\S]*?)\n?\Z'
+        replace: '\1\nClientAliveInterval {{ rhel10cis_sshd_clientaliveinterval }}\n'
         validate: sshd -t -f %s
       notify: Restart sshd
 
-    - name: "5.1.7 | PATCH | Ensure sshd ClientAliveInterval and ClientAliveCountMax are configured | Ensure SSH ClientAliveCountMax set to <= 3"
-      ansible.builtin.lineinfile:
+    - name: "5.1.7 | PATCH | Ensure sshd ClientAliveInterval and ClientAliveCountMax are configured | Comment out other global ClientAliveCountMax entries"
+      ansible.builtin.replace:
+        path: "{{ item }}"
+        after: '\A'
+        before: '(?:(?im:^[ \t]*Match\s)|\Z)'
+        regexp: '(?i)^([ \t]*ClientAliveCountMax(?:[ \t]+|[ \t]*=[ \t]*)(?![ \t]*{{ rhel10cis_sshd_clientalivecountmax | string | regex_escape }}[ \t]*$).*)$'
+        replace: '# \1'
+        validate: sshd -t -f %s
+      loop: "{{ discovered_sshd_config_files }}"
+      notify: Restart sshd
+
+    - name: "5.1.7 | PATCH | Ensure sshd ClientAliveInterval and ClientAliveCountMax are configured | Set ClientAliveCountMax above any Include and Match"
+      ansible.builtin.replace:
         path: "{{ rhel10cis_sshd_config_file }}"
-        regexp: '^ClientAliveCountMax'
-        line: "ClientAliveCountMax {{ rhel10cis_sshd_clientalivecountmax }}"
+        after: '\A'
+        before: '(?:(?im:^[ \t]*(?:Include|Match)\s)|\Z)'
+        regexp: '(?i)\A(?![\s\S]*^[ \t]*ClientAliveCountMax(?:[ \t]+|[ \t]*=[ \t]*){{ rhel10cis_sshd_clientalivecountmax | string | regex_escape }}[ \t]*$)([\s\S]*?)\n?\Z'
+        replace: '\1\nClientAliveCountMax {{ rhel10cis_sshd_clientalivecountmax }}\n'
         validate: sshd -t -f %s
       notify: Restart sshd
 
@@ -260,16 +326,30 @@
   tags:
     - level2-server
     - level1-workstation
+    - automated
     - patch
     - sshd
     - rule_5.1.8
     - NIST800-53R5_CM-7
   block:
-    - name: "5.1.8 | PATCH | Ensure sshd DisableForwarding is enabled | config file"
-      ansible.builtin.lineinfile:
+    - name: "5.1.8 | PATCH | Ensure sshd DisableForwarding is enabled | Comment out other global DisableForwarding entries"
+      ansible.builtin.replace:
+        path: "{{ item }}"
+        after: '\A'
+        before: '(?:(?im:^[ \t]*Match\s)|\Z)'
+        regexp: '(?i)^([ \t]*DisableForwarding(?:[ \t]+|[ \t]*=[ \t]*)(?![ \t]*yes[ \t]*$).*)$'
+        replace: '# \1'
+        validate: sshd -t -f %s
+      loop: "{{ discovered_sshd_config_files }}"
+      notify: Restart sshd
+
+    - name: "5.1.8 | PATCH | Ensure sshd DisableForwarding is enabled | Set DisableForwarding above any Include and Match"
+      ansible.builtin.replace:
         path: "{{ rhel10cis_sshd_config_file }}"
-        regexp: (?i)^(#|)\s*DisableForwarding
-        line: 'DisableForwarding yes'
+        after: '\A'
+        before: '(?:(?im:^[ \t]*(?:Include|Match)\s)|\Z)'
+        regexp: '(?i)\A(?![\s\S]*^[ \t]*DisableForwarding(?:[ \t]+|[ \t]*=[ \t]*)yes[ \t]*$)([\s\S]*?)\n?\Z'
+        replace: '\1\nDisableForwarding yes\n'
         validate: sshd -t -f %s
       notify: Restart sshd
 
@@ -288,16 +368,30 @@
   tags:
     - level2-server
     - level1-workstation
+    - automated
     - patch
     - sshd
     - rule_5.1.9
     - NIST800-53R5_CM-6
   block:
-    - name: "5.1.9 | PATCH | Ensure sshd GSSAPIAuthentication is disabled | ssh config"
-      ansible.builtin.lineinfile:
+    - name: "5.1.9 | PATCH | Ensure sshd GSSAPIAuthentication is disabled | Comment out other global GSSAPIAuthentication entries"
+      ansible.builtin.replace:
+        path: "{{ item }}"
+        after: '\A'
+        before: '(?:(?im:^[ \t]*Match\s)|\Z)'
+        regexp: '(?i)^([ \t]*GSSAPIAuthentication(?:[ \t]+|[ \t]*=[ \t]*)(?![ \t]*no[ \t]*$).*)$'
+        replace: '# \1'
+        validate: sshd -t -f %s
+      loop: "{{ discovered_sshd_config_files }}"
+      notify: Restart sshd
+
+    - name: "5.1.9 | PATCH | Ensure sshd GSSAPIAuthentication is disabled | Set GSSAPIAuthentication above any Include and Match"
+      ansible.builtin.replace:
         path: "{{ rhel10cis_sshd_config_file }}"
-        regexp: (?i)^(#|)\s*GSSAPIAuthentication
-        line: GSSAPIAuthentication no
+        after: '\A'
+        before: '(?:(?im:^[ \t]*(?:Include|Match)\s)|\Z)'
+        regexp: '(?i)\A(?![\s\S]*^[ \t]*GSSAPIAuthentication(?:[ \t]+|[ \t]*=[ \t]*)no[ \t]*$)([\s\S]*?)\n?\Z'
+        replace: '\1\nGSSAPIAuthentication no\n'
         validate: sshd -t -f %s
       notify: Restart sshd
 
@@ -315,22 +409,39 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - sshd
     - rule_5.1.10
     - NIST800-53R5_CM-6
-  ansible.builtin.lineinfile:
-    path: "{{ rhel10cis_sshd_config_file }}"
-    regexp: (?i)^(#|)\s*HostbasedAuthentication
-    line: 'HostbasedAuthentication no'
-    validate: sshd -t -f %s
-  notify: Restart sshd
+  block:
+    - name: "5.1.10 | PATCH | Ensure sshd HostbasedAuthentication is disabled | Comment out other global HostbasedAuthentication entries"
+      ansible.builtin.replace:
+        path: "{{ item }}"
+        after: '\A'
+        before: '(?:(?im:^[ \t]*Match\s)|\Z)'
+        regexp: '(?i)^([ \t]*HostbasedAuthentication(?:[ \t]+|[ \t]*=[ \t]*)(?![ \t]*no[ \t]*$).*)$'
+        replace: '# \1'
+        validate: sshd -t -f %s
+      loop: "{{ discovered_sshd_config_files }}"
+      notify: Restart sshd
+
+    - name: "5.1.10 | PATCH | Ensure sshd HostbasedAuthentication is disabled | Set HostbasedAuthentication above any Include and Match"
+      ansible.builtin.replace:
+        path: "{{ rhel10cis_sshd_config_file }}"
+        after: '\A'
+        before: '(?:(?im:^[ \t]*(?:Include|Match)\s)|\Z)'
+        regexp: '(?i)\A(?![\s\S]*^[ \t]*HostbasedAuthentication(?:[ \t]+|[ \t]*=[ \t]*)no[ \t]*$)([\s\S]*?)\n?\Z'
+        replace: '\1\nHostbasedAuthentication no\n'
+        validate: sshd -t -f %s
+      notify: Restart sshd
 
 - name: "5.1.11 | PATCH | Ensure sshd IgnoreRhosts is enabled"
   when: rhel10cis_rule_5_1_11
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - sshd
     - rule_5.1.11
@@ -339,14 +450,27 @@
     - NIST800-53R5_CM-6
     - NIST800-53R5_CM-7
     - NIST800-53R5_IA-5
-  ansible.builtin.lineinfile:
-    path: "{{ rhel10cis_sshd_config_file }}"
-    regexp: (?i)^(#|)\s*IgnoreRhosts
-    line: 'IgnoreRhosts yes'
-    insertbefore: "^Match"
-    firstmatch: true
-    validate: sshd -t -f %s
-  notify: Restart sshd
+  block:
+    - name: "5.1.11 | PATCH | Ensure sshd IgnoreRhosts is enabled | Comment out other global IgnoreRhosts entries"
+      ansible.builtin.replace:
+        path: "{{ item }}"
+        after: '\A'
+        before: '(?:(?im:^[ \t]*Match\s)|\Z)'
+        regexp: '(?i)^([ \t]*IgnoreRhosts(?:[ \t]+|[ \t]*=[ \t]*)(?![ \t]*yes[ \t]*$).*)$'
+        replace: '# \1'
+        validate: sshd -t -f %s
+      loop: "{{ discovered_sshd_config_files }}"
+      notify: Restart sshd
+
+    - name: "5.1.11 | PATCH | Ensure sshd IgnoreRhosts is enabled | Set IgnoreRhosts above any Include and Match"
+      ansible.builtin.replace:
+        path: "{{ rhel10cis_sshd_config_file }}"
+        after: '\A'
+        before: '(?:(?im:^[ \t]*(?:Include|Match)\s)|\Z)'
+        regexp: '(?i)\A(?![\s\S]*^[ \t]*IgnoreRhosts(?:[ \t]+|[ \t]*=[ \t]*)yes[ \t]*$)([\s\S]*?)\n?\Z'
+        replace: '\1\nIgnoreRhosts yes\n'
+        validate: sshd -t -f %s
+      notify: Restart sshd
 
 - name: "5.1.12 | PATCH | Ensure sshd KexAlgorithms is configured"
   when:
@@ -384,38 +508,66 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - sshd
     - rule_5.1.13
     - NIST800-53R5_CM-6
-  ansible.builtin.lineinfile:
-    path: "{{ rhel10cis_sshd_config_file }}"
-    regexp: (?i)^(#|)\s*LoginGraceTime
-    line: "LoginGraceTime {{ rhel10cis_sshd_logingracetime }}"
-    insertbefore: "^Match"
-    firstmatch: true
-    validate: sshd -t -f %s
-  notify: Restart sshd
+  block:
+    - name: "5.1.13 | PATCH | Ensure sshd LoginGraceTime is configured | Comment out other global LoginGraceTime entries"
+      ansible.builtin.replace:
+        path: "{{ item }}"
+        after: '\A'
+        before: '(?:(?im:^[ \t]*Match\s)|\Z)'
+        regexp: '(?i)^([ \t]*LoginGraceTime(?:[ \t]+|[ \t]*=[ \t]*)(?![ \t]*{{ rhel10cis_sshd_logingracetime | string | regex_escape }}[ \t]*$).*)$'
+        replace: '# \1'
+        validate: sshd -t -f %s
+      loop: "{{ discovered_sshd_config_files }}"
+      notify: Restart sshd
+
+    - name: "5.1.13 | PATCH | Ensure sshd LoginGraceTime is configured | Set LoginGraceTime above any Include and Match"
+      ansible.builtin.replace:
+        path: "{{ rhel10cis_sshd_config_file }}"
+        after: '\A'
+        before: '(?:(?im:^[ \t]*(?:Include|Match)\s)|\Z)'
+        regexp: '(?i)\A(?![\s\S]*^[ \t]*LoginGraceTime(?:[ \t]+|[ \t]*=[ \t]*){{ rhel10cis_sshd_logingracetime | string | regex_escape }}[ \t]*$)([\s\S]*?)\n?\Z'
+        replace: '\1\nLoginGraceTime {{ rhel10cis_sshd_logingracetime }}\n'
+        validate: sshd -t -f %s
+      notify: Restart sshd
 
 - name: "5.1.14 | PATCH | Ensure sshd LogLevel is configured"
   when: rhel10cis_rule_5_1_14
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - sshd
     - rule_5.1.14
     - NIST800-53R5_AU-3
     - NIST800-53R5_AU-12
     - NIST800-53R5_SI-5
-  ansible.builtin.lineinfile:
-    path: "{{ rhel10cis_sshd_config_file }}"
-    regexp: (?i)^(#|)\s*LogLevel
-    line: 'LogLevel {{ rhel10cis_ssh_loglevel }}'
-    insertbefore: "^Match"
-    firstmatch: true
-    validate: sshd -t -f %s
-  notify: Restart sshd
+  block:
+    - name: "5.1.14 | PATCH | Ensure sshd LogLevel is configured | Comment out other global LogLevel entries"
+      ansible.builtin.replace:
+        path: "{{ item }}"
+        after: '\A'
+        before: '(?:(?im:^[ \t]*Match\s)|\Z)'
+        regexp: '(?i)^([ \t]*LogLevel(?:[ \t]+|[ \t]*=[ \t]*)(?![ \t]*{{ rhel10cis_ssh_loglevel | string | regex_escape }}[ \t]*$).*)$'
+        replace: '# \1'
+        validate: sshd -t -f %s
+      loop: "{{ discovered_sshd_config_files }}"
+      notify: Restart sshd
+
+    - name: "5.1.14 | PATCH | Ensure sshd LogLevel is configured | Set LogLevel above any Include and Match"
+      ansible.builtin.replace:
+        path: "{{ rhel10cis_sshd_config_file }}"
+        after: '\A'
+        before: '(?:(?im:^[ \t]*(?:Include|Match)\s)|\Z)'
+        regexp: '(?i)\A(?![\s\S]*^[ \t]*LogLevel(?:[ \t]+|[ \t]*=[ \t]*){{ rhel10cis_ssh_loglevel | string | regex_escape }}[ \t]*$)([\s\S]*?)\n?\Z'
+        replace: '\1\nLogLevel {{ rhel10cis_ssh_loglevel }}\n'
+        validate: sshd -t -f %s
+      notify: Restart sshd
 
 - name: "5.1.15 | PATCH | Ensure sshd MACs are configured"
   when:
@@ -456,24 +608,39 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - sshd
     - rule_5.1.16
     - NIST800-53R5_AU-3
-  ansible.builtin.lineinfile:
-    path: "{{ rhel10cis_sshd_config_file }}"
-    regexp: (?i)^(#)?MaxAuthTries \d
-    line: 'MaxAuthTries {{ rhel10cis_ssh_maxauthtries }}'
-    insertbefore: "^Match"
-    firstmatch: true
-    validate: sshd -t -f %s
-  notify: Restart sshd
+  block:
+    - name: "5.1.16 | PATCH | Ensure sshd MaxAuthTries is configured | Comment out other global MaxAuthTries entries"
+      ansible.builtin.replace:
+        path: "{{ item }}"
+        after: '\A'
+        before: '(?:(?im:^[ \t]*Match\s)|\Z)'
+        regexp: '(?i)^([ \t]*MaxAuthTries(?:[ \t]+|[ \t]*=[ \t]*)(?![ \t]*{{ rhel10cis_ssh_maxauthtries | string | regex_escape }}[ \t]*$).*)$'
+        replace: '# \1'
+        validate: sshd -t -f %s
+      loop: "{{ discovered_sshd_config_files }}"
+      notify: Restart sshd
+
+    - name: "5.1.16 | PATCH | Ensure sshd MaxAuthTries is configured | Set MaxAuthTries above any Include and Match"
+      ansible.builtin.replace:
+        path: "{{ rhel10cis_sshd_config_file }}"
+        after: '\A'
+        before: '(?:(?im:^[ \t]*(?:Include|Match)\s)|\Z)'
+        regexp: '(?i)\A(?![\s\S]*^[ \t]*MaxAuthTries(?:[ \t]+|[ \t]*=[ \t]*){{ rhel10cis_ssh_maxauthtries | string | regex_escape }}[ \t]*$)([\s\S]*?)\n?\Z'
+        replace: '\1\nMaxAuthTries {{ rhel10cis_ssh_maxauthtries }}\n'
+        validate: sshd -t -f %s
+      notify: Restart sshd
 
 - name: "5.1.17 | PATCH | Ensure sshd MaxStartups is configured"
   when: rhel10cis_rule_5_1_17
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - sshd
     - rule_5.1.17
@@ -482,18 +649,34 @@
     - NIST800-53R5_CM-6
     - NIST800-53R5_CM-7
     - NIST800-53R5_IA-5
-  ansible.builtin.lineinfile:
-    path: "{{ rhel10cis_sshd_config_file }}"
-    regexp: (?i)^(#|)\s*MaxStartups
-    line: 'MaxStartups {{ rhel10cis_ssh_maxstartups }}'
-    validate: sshd -t -f %s
-  notify: Restart sshd
+  block:
+    - name: "5.1.17 | PATCH | Ensure sshd MaxStartups is configured | Comment out other global MaxStartups entries"
+      ansible.builtin.replace:
+        path: "{{ item }}"
+        after: '\A'
+        before: '(?:(?im:^[ \t]*Match\s)|\Z)'
+        regexp: '(?i)^([ \t]*MaxStartups(?:[ \t]+|[ \t]*=[ \t]*)(?![ \t]*{{ rhel10cis_ssh_maxstartups | string | regex_escape }}[ \t]*$).*)$'
+        replace: '# \1'
+        validate: sshd -t -f %s
+      loop: "{{ discovered_sshd_config_files }}"
+      notify: Restart sshd
+
+    - name: "5.1.17 | PATCH | Ensure sshd MaxStartups is configured | Set MaxStartups above any Include and Match"
+      ansible.builtin.replace:
+        path: "{{ rhel10cis_sshd_config_file }}"
+        after: '\A'
+        before: '(?:(?im:^[ \t]*(?:Include|Match)\s)|\Z)'
+        regexp: '(?i)\A(?![\s\S]*^[ \t]*MaxStartups(?:[ \t]+|[ \t]*=[ \t]*){{ rhel10cis_ssh_maxstartups | string | regex_escape }}[ \t]*$)([\s\S]*?)\n?\Z'
+        replace: '\1\nMaxStartups {{ rhel10cis_ssh_maxstartups }}\n'
+        validate: sshd -t -f %s
+      notify: Restart sshd
 
 - name: "5.1.18 | PATCH | Ensure sshd MaxSessions is configured"
   when: rhel10cis_rule_5_1_18
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - sshd
     - rule_5.1.18
@@ -502,45 +685,90 @@
     - NIST800-53R5_CM-6
     - NIST800-53R5_CM-7
     - NIST800-53R5_IA-5
-  ansible.builtin.lineinfile:
-    path: "{{ rhel10cis_sshd_config_file }}"
-    regexp: (?i)^(#|)\s*MaxSessions
-    line: 'MaxSessions {{ rhel10cis_ssh_maxsessions }}'
-    validate: sshd -t -f %s
-  notify: Restart sshd
+  block:
+    - name: "5.1.18 | PATCH | Ensure sshd MaxSessions is configured | Comment out other global MaxSessions entries"
+      ansible.builtin.replace:
+        path: "{{ item }}"
+        after: '\A'
+        before: '(?:(?im:^[ \t]*Match\s)|\Z)'
+        regexp: '(?i)^([ \t]*MaxSessions(?:[ \t]+|[ \t]*=[ \t]*)(?![ \t]*{{ rhel10cis_ssh_maxsessions | string | regex_escape }}[ \t]*$).*)$'
+        replace: '# \1'
+        validate: sshd -t -f %s
+      loop: "{{ discovered_sshd_config_files }}"
+      notify: Restart sshd
+
+    - name: "5.1.18 | PATCH | Ensure sshd MaxSessions is configured | Set MaxSessions above any Include and Match"
+      ansible.builtin.replace:
+        path: "{{ rhel10cis_sshd_config_file }}"
+        after: '\A'
+        before: '(?:(?im:^[ \t]*(?:Include|Match)\s)|\Z)'
+        regexp: '(?i)\A(?![\s\S]*^[ \t]*MaxSessions(?:[ \t]+|[ \t]*=[ \t]*){{ rhel10cis_ssh_maxsessions | string | regex_escape }}[ \t]*$)([\s\S]*?)\n?\Z'
+        replace: '\1\nMaxSessions {{ rhel10cis_ssh_maxsessions }}\n'
+        validate: sshd -t -f %s
+      notify: Restart sshd
 
 - name: "5.1.19 | PATCH | Ensure sshd PermitEmptyPasswords is disabled"
   when: rhel10cis_rule_5_1_19
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - sshd
     - rule_5.1.19
     - NIST800-53R5_CM-6
-  ansible.builtin.lineinfile:
-    path: "{{ rhel10cis_sshd_config_file }}"
-    regexp: (?i)^(#|)\s*PermitEmptyPasswords
-    line: 'PermitEmptyPasswords no'
-    validate: sshd -t -f %s
-  notify: Restart sshd
+  block:
+    - name: "5.1.19 | PATCH | Ensure sshd PermitEmptyPasswords is disabled | Comment out other global PermitEmptyPasswords entries"
+      ansible.builtin.replace:
+        path: "{{ item }}"
+        after: '\A'
+        before: '(?:(?im:^[ \t]*Match\s)|\Z)'
+        regexp: '(?i)^([ \t]*PermitEmptyPasswords(?:[ \t]+|[ \t]*=[ \t]*)(?![ \t]*no[ \t]*$).*)$'
+        replace: '# \1'
+        validate: sshd -t -f %s
+      loop: "{{ discovered_sshd_config_files }}"
+      notify: Restart sshd
+
+    - name: "5.1.19 | PATCH | Ensure sshd PermitEmptyPasswords is disabled | Set PermitEmptyPasswords above any Include and Match"
+      ansible.builtin.replace:
+        path: "{{ rhel10cis_sshd_config_file }}"
+        after: '\A'
+        before: '(?:(?im:^[ \t]*(?:Include|Match)\s)|\Z)'
+        regexp: '(?i)\A(?![\s\S]*^[ \t]*PermitEmptyPasswords(?:[ \t]+|[ \t]*=[ \t]*)no[ \t]*$)([\s\S]*?)\n?\Z'
+        replace: '\1\nPermitEmptyPasswords no\n'
+        validate: sshd -t -f %s
+      notify: Restart sshd
 
 - name: "5.1.20 | PATCH | Ensure sshd PermitRootLogin is disabled"
   when: rhel10cis_rule_5_1_20
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - sshd
     - rule_5.1.20
     - NIST800-53R5_AC-6
     - NIST800-53R5_IA-2
   block:
-    - name: "5.1.20 | PATCH | Ensure sshd PermitRootLogin is disabled | config file"
-      ansible.builtin.lineinfile:
+    - name: "5.1.20 | PATCH | Ensure sshd PermitRootLogin is disabled | Comment out other global PermitRootLogin entries"
+      ansible.builtin.replace:
+        path: "{{ item }}"
+        after: '\A'
+        before: '(?:(?im:^[ \t]*Match\s)|\Z)'
+        regexp: '(?i)^([ \t]*PermitRootLogin(?:[ \t]+|[ \t]*=[ \t]*)(?![ \t]*no[ \t]*$).*)$'
+        replace: '# \1'
+        validate: sshd -t -f %s
+      loop: "{{ discovered_sshd_config_files }}"
+      notify: Restart sshd
+
+    - name: "5.1.20 | PATCH | Ensure sshd PermitRootLogin is disabled | Set PermitRootLogin above any Include and Match"
+      ansible.builtin.replace:
         path: "{{ rhel10cis_sshd_config_file }}"
-        regexp: (?i)^(#|)\s*PermitRootLogin
-        line: 'PermitRootLogin no'
+        after: '\A'
+        before: '(?:(?im:^[ \t]*(?:Include|Match)\s)|\Z)'
+        regexp: '(?i)\A(?![\s\S]*^[ \t]*PermitRootLogin(?:[ \t]+|[ \t]*=[ \t]*)no[ \t]*$)([\s\S]*?)\n?\Z'
+        replace: '\1\nPermitRootLogin no\n'
         validate: sshd -t -f %s
       notify: Restart sshd
 
@@ -555,6 +783,7 @@
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - sshd
     - rule_5.1.21
@@ -563,18 +792,34 @@
     - NIST800-53R5_CM-6
     - NIST800-53R5_CM-7
     - NIST800-53R5_IA-5
-  ansible.builtin.lineinfile:
-    path: "{{ rhel10cis_sshd_config_file }}"
-    regexp: (?i)^(#|)\s*PermitUserEnvironment
-    line: 'PermitUserEnvironment no'
-    validate: sshd -t -f %s
-  notify: Restart sshd
+  block:
+    - name: "5.1.21 | PATCH | Ensure sshd PermitUserEnvironment is disabled | Comment out other global PermitUserEnvironment entries"
+      ansible.builtin.replace:
+        path: "{{ item }}"
+        after: '\A'
+        before: '(?:(?im:^[ \t]*Match\s)|\Z)'
+        regexp: '(?i)^([ \t]*PermitUserEnvironment(?:[ \t]+|[ \t]*=[ \t]*)(?![ \t]*no[ \t]*$).*)$'
+        replace: '# \1'
+        validate: sshd -t -f %s
+      loop: "{{ discovered_sshd_config_files }}"
+      notify: Restart sshd
+
+    - name: "5.1.21 | PATCH | Ensure sshd PermitUserEnvironment is disabled | Set PermitUserEnvironment above any Include and Match"
+      ansible.builtin.replace:
+        path: "{{ rhel10cis_sshd_config_file }}"
+        after: '\A'
+        before: '(?:(?im:^[ \t]*(?:Include|Match)\s)|\Z)'
+        regexp: '(?i)\A(?![\s\S]*^[ \t]*PermitUserEnvironment(?:[ \t]+|[ \t]*=[ \t]*)no[ \t]*$)([\s\S]*?)\n?\Z'
+        replace: '\1\nPermitUserEnvironment no\n'
+        validate: sshd -t -f %s
+      notify: Restart sshd
 
 - name: "5.1.22 | PATCH | Ensure sshd UsePAM is enabled"
   when: rhel10cis_rule_5_1_22
   tags:
     - level1-server
     - level1-workstation
+    - automated
     - patch
     - sshd
     - rule_5.1.22
@@ -583,9 +828,24 @@
     - NIST800-53R5_CM-6
     - NIST800-53R5_CM-7
     - NIST800-53R5_IA-5
-  ansible.builtin.lineinfile:
-    path: "{{ rhel10cis_sshd_config_file }}"
-    regexp: (?i)^(#|)\s*UsePAM
-    line: 'UsePAM yes'
-    validate: sshd -t -f %s
-  notify: Restart sshd
+  block:
+    - name: "5.1.22 | PATCH | Ensure sshd UsePAM is enabled | Comment out other global UsePAM entries"
+      ansible.builtin.replace:
+        path: "{{ item }}"
+        after: '\A'
+        before: '(?:(?im:^[ \t]*Match\s)|\Z)'
+        regexp: '(?i)^([ \t]*UsePAM(?:[ \t]+|[ \t]*=[ \t]*)(?![ \t]*yes[ \t]*$).*)$'
+        replace: '# \1'
+        validate: sshd -t -f %s
+      loop: "{{ discovered_sshd_config_files }}"
+      notify: Restart sshd
+
+    - name: "5.1.22 | PATCH | Ensure sshd UsePAM is enabled | Set UsePAM above any Include and Match"
+      ansible.builtin.replace:
+        path: "{{ rhel10cis_sshd_config_file }}"
+        after: '\A'
+        before: '(?:(?im:^[ \t]*(?:Include|Match)\s)|\Z)'
+        regexp: '(?i)\A(?![\s\S]*^[ \t]*UsePAM(?:[ \t]+|[ \t]*=[ \t]*)yes[ \t]*$)([\s\S]*?)\n?\Z'
+        replace: '\1\nUsePAM yes\n'
+        validate: sshd -t -f %s
+      notify: Restart sshd
