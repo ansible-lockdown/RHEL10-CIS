@@ -3,6 +3,13 @@
 ## CIS Benchmark 1.0.1
 ## December 2026 - QA fixes
 
+- ci: PR pipelines triggered by pull_request, not pull_request_target; fork and Dependabot PRs skipped
+- ci: first-interaction welcome job removed
+- ci: PR pipelines merged into lockdown_workflow.yml
+- ci: each run publishes its result as a pipeline badge
+- ci: test instance destroyed unless debug is enabled
+- ci: actions/checkout 7.0.1, aws-actions/configure-aws-credentials 6.3.1, actions/add-to-project 2.0.1
+- README: pipeline badges read the published results
 - README re-rendered from the canonical template
 - dependabot updates raised against the benchmark line
 - 1.1.1.6: overlay module name, overlayfs lines replaced

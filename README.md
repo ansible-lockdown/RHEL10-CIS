@@ -50,8 +50,8 @@ Remediation role for RHEL 10 and compatible EL10 distributions (AlmaLinux, Rocky
 ![Benchmark Version Main](https://img.shields.io/badge/dynamic/yaml?url=https://raw.githubusercontent.com/ansible-lockdown/RHEL10-CIS/main/defaults/main/main.yml&query=$.benchmark_version&label=Benchmark%20Version%20Main)
 ![Benchmark Version Devel](https://img.shields.io/badge/dynamic/yaml?url=https://raw.githubusercontent.com/ansible-lockdown/RHEL10-CIS/devel/defaults/main/main.yml&query=$.benchmark_version&label=Benchmark%20Version%20Devel)
 
-[![Main Pipeline Status](https://github.com/ansible-lockdown/RHEL10-CIS/actions/workflows/main_pipeline_validation.yml/badge.svg?)](https://github.com/ansible-lockdown/RHEL10-CIS/actions/workflows/main_pipeline_validation.yml)
-[![Devel Pipeline Status](https://github.com/ansible-lockdown/RHEL10-CIS/actions/workflows/devel_pipeline_validation.yml/badge.svg?)](https://github.com/ansible-lockdown/RHEL10-CIS/actions/workflows/devel_pipeline_validation.yml)
+[![Main Pipeline Status](https://img.shields.io/endpoint?url=https://ansible-lockdown.github.io/github_linux_IaC/badges/RHEL10-CIS/pipeline-main.json)](https://github.com/ansible-lockdown/RHEL10-CIS/actions/workflows/lockdown_workflow.yml)
+[![Devel Pipeline Status](https://img.shields.io/endpoint?url=https://ansible-lockdown.github.io/github_linux_IaC/badges/RHEL10-CIS/pipeline-devel.json)](https://github.com/ansible-lockdown/RHEL10-CIS/actions/workflows/lockdown_workflow.yml)
 
 ![Devel Commits](https://img.shields.io/github/commit-activity/m/ansible-lockdown/RHEL10-CIS/devel?color=dark%20green&label=Devel%20Branch%20Commits)
 ![Open Issues](https://img.shields.io/github/issues-raw/ansible-lockdown/RHEL10-CIS?label=Open%20Issues)
@@ -62,7 +62,7 @@ Remediation role for RHEL 10 and compatible EL10 distributions (AlmaLinux, Rocky
 
 ![Private Release Branch](https://img.shields.io/endpoint?url=https://ansible-lockdown.github.io/github_linux_IaC/badges/Private-RHEL10-CIS/release-branch.json)
 ![Private Benchmark Version](https://img.shields.io/endpoint?url=https://ansible-lockdown.github.io/github_linux_IaC/badges/Private-RHEL10-CIS/benchmark-version.json)
-[![Private Remediate Pipeline](https://img.shields.io/endpoint?url=https://ansible-lockdown.github.io/github_linux_IaC/badges/Private-RHEL10-CIS/remediate.json)](https://github.com/ansible-lockdown/Private-RHEL10-CIS/actions/workflows/main_pipeline_validation.yml)
+[![Private Remediate Pipeline](https://img.shields.io/endpoint?url=https://ansible-lockdown.github.io/github_linux_IaC/badges/Private-RHEL10-CIS/pipeline-benchmark_1.0.1.json)](https://github.com/ansible-lockdown/Private-RHEL10-CIS/actions/workflows/lockdown_workflow.yml)
 ![Private Pull Requests](https://img.shields.io/endpoint?url=https://ansible-lockdown.github.io/github_linux_IaC/badges/Private-RHEL10-CIS/prs.json)
 ![Private Closed Issues](https://img.shields.io/endpoint?url=https://ansible-lockdown.github.io/github_linux_IaC/badges/Private-RHEL10-CIS/issues-closed.json)
 
